@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Listen-This</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
+  label, button, output { display: block; margin-block: 1rem; }
+  input, select, button { font: inherit; max-width: 100%; }
+  output { min-height: 3em; white-space: pre-wrap; }
+</style>
+<h1>Listen-This</h1>
+<p>Choose a WAV file: 16-bit PCM, 16,000 Hz, one channel, up to 30 seconds.</p>
+<form>
+  <label>Language
+    <select name="language"><option value="es-CL">Spanish</option><option value="en-US">English</option></select>
+  </label>
+  <label>Recording <input type="file" name="file" accept=".wav,audio/wav" required></label>
+  <button>Transcribe</button>
+</form>
+<output></output>
+<script>
+  const form = document.querySelector("form"), output = document.querySelector("output"), button = form.querySelector("button");
+  const url = (path) => `${path}?language=${encodeURIComponent(form.language.value)}`;
+  form.file.onchange = () => { fetch(url("/v1/prepare"), { method: "POST" }).catch(() => {}); };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    output.textContent = "Transcribing…";
+    try {
+      const response = await fetch(url("/v1/transcribe"),
+        { method: "POST", headers: { "Content-Type": "audio/wav" }, body: form.file.files[0] });
+      const result = await response.json();
+      output.textContent = response.ok
+        ? `${result.text || "(silence)"}\n\n${result.audio_ms / 1000} s of audio in ${result.processing_ms} ms`
+        : result.message;
+    } catch {
+      output.textContent = "The server did not answer.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
